@@ -374,7 +374,7 @@ def ensure_best_cross_matches(df_emb: pd.DataFrame, S: np.ndarray, thresholds: d
 # PAGES
 # -----------------------------
 
-def page_overview(books: pd.DataFrame, top_pairs: pd.DataFrame):
+def page_overview(books: pd.DataFrame, top_pairs: pd.DataFrame, df_emb: pd.DataFrame = None, X_norm: np.ndarray = None):
     st.markdown("## 📌 Genel Bakış")
     st.write(
         "Bu panel, **öğrenme çıktıları** üzerinden derslerin/kitapların "
@@ -388,16 +388,28 @@ def page_overview(books: pd.DataFrame, top_pairs: pd.DataFrame):
     c1, c2, c3 = st.columns(3)
     c1.metric("Toplam ders", n_books)
     c2.metric("Toplam öğrenme çıktısı", total_outcomes)
-    c3.metric("Ders başına ortalama LÇ", f"{avg_outcomes:.1f}")
+    c3.metric("Ders başına ortalama Öğrenme Çıktısı", f"{avg_outcomes:.1f}")
 
     st.markdown("### 📚 En yoğun 10 ders (öğrenme çıktısı sayısına göre)")
     top10 = books.sort_values("n_outcomes", ascending=False).head(10).copy()
     chart = bar_sorted(top10, y_col="book", x_col="n_outcomes", title="En yoğun 10 ders", ascending=False, height=320)
     st.altair_chart(chart, use_container_width=True)
 
+    # Calculate book thresholds locally for display
+    sims = top_pairs["similarity"].dropna().to_numpy()
+    th_book = quantile_thresholds(sims)
+
     st.markdown("### 🔁 En çok benzer ilk 10 ders çifti")
-    t10 = top_pairs.sort_values("similarity", ascending=False).head(10)
+    t10 = top_pairs.sort_values("similarity", ascending=False).head(10).copy()
+    t10["level"] = t10["similarity"].apply(lambda s: level_of_score(float(s), th_book))
     st.dataframe(t10, use_container_width=True)
+
+    if df_emb is not None and X_norm is not None:
+        st.markdown("### 🎯 En benzer ilk 10 çıktı çifti")
+        S, ths = ensure_outcome_assets(df_emb, X_norm)
+        # Using cross_book=True to match general interest usually
+        pair_df, _ = top_outcome_pairs(df_emb, S, ths, top_n=10, cross_book=True, mode="most")
+        st.dataframe(pair_df, use_container_width=True)
 
 
 def page_book_similarities(books: pd.DataFrame, sim_matrix: pd.DataFrame, top_pairs: pd.DataFrame):
@@ -845,7 +857,7 @@ def main():
         st.code(f"{BOOK_REPORT_FILE}\n{EMBED_PKL}  (veya {EMBED_XLSX})", language="text")
 
     if page == "Genel Bakış":
-        page_overview(books, top_pairs)
+        page_overview(books, top_pairs, df_emb, X_norm)
     elif page == "Ders Benzerlikleri":
         page_book_similarities(books, sim_matrix, top_pairs)
     elif page == "Ders Detay":
