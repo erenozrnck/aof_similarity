@@ -594,7 +594,7 @@ def page_outcome_similarity(df_emb: pd.DataFrame, X_norm: np.ndarray):
     with c4:
         different_book = st.checkbox("Sadece farklı dersteki çıktılar", value=True)
     with c5:
-        level_filter = st.multiselect("Seviye filtresi", LEVELS, default=["Çok yüksek", "Yüksek"])
+        level_filter = st.multiselect("Seviye filtresi", LEVELS, default=[])
 
     th = ths["cross"] if different_book else ths["all"]
 
@@ -665,7 +665,7 @@ def page_outcome_matches(df_emb: pd.DataFrame, X_norm: np.ndarray):
         with c2:
             cross_book = st.checkbox("Sadece farklı dersler", value=True)
         with c3:
-            level_pick = st.multiselect("Seviye filtresi", LEVELS, default=["Çok yüksek", "Yüksek"], key="tab1_level_pick")
+            level_pick = st.multiselect("Seviye filtresi", LEVELS, default=[], key="tab1_level_pick")
 
         mode = st.radio("Liste tipi:", ["En benzer", "En az benzer"], horizontal=True)
         pair_df, th = top_outcome_pairs(
@@ -695,7 +695,7 @@ def page_outcome_matches(df_emb: pd.DataFrame, X_norm: np.ndarray):
         with c1:
             book_filter = st.selectbox("Kaynak ders filtresi", ["(Hepsi)"] + sorted(df_emb["book"].unique().tolist()))
         with c2:
-            level_pick = st.multiselect("Seviye filtresi", LEVELS, default=["Çok yüksek", "Yüksek"], key="tab2_level_pick")
+            level_pick = st.multiselect("Seviye filtresi", LEVELS, default=[], key="tab2_level_pick")
         with c3:
             min_sim = st.slider("Minimum benzerlik (ek filtre)", 0.0, 1.0, 0.0, 0.05)
 
