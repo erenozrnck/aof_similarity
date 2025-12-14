@@ -68,12 +68,13 @@ def bar_sorted(
         alt.Chart(df)
         .mark_bar()
         .encode(
-            y=alt.Y(
+            x=alt.X(
                 f"{y_col}:N",
                 sort=alt.SortField(field=x_col, order=order),
                 title="",
+                axis=alt.Axis(labelAngle=-45)
             ),
-            x=alt.X(f"{x_col}:Q", title=""),
+            y=alt.Y(f"{x_col}:Q", title=""),
             tooltip=tooltip_cols,
         )
         .properties(height=height, title=title)
@@ -809,31 +810,6 @@ def page_thresholds(top_pairs: pd.DataFrame, df_emb: pd.DataFrame, X_norm: np.nd
         st.dataframe(pair_df, use_container_width=True)
 
 
-def page_about():
-    st.markdown("## ℹ️ Panel Hakkında")
-    st.write(
-        """
-Bu panel 3 seviyede karar destek üretir:
-
-1) **Ders (kitap) seviyesi**
-- Hangi dersler çok örtüşüyor? (tekrar / konsolidasyon fırsatı)
-- Hangi dersler daha özgün? (programın ayırt edici tarafı)
-
-2) **Küme (tema) seviyesi**
-- Dersler hangi tematik gruplara ayrılıyor?
-- Programın ağırlık merkezleri nerede?
-
-3) **Öğrenme çıktısı (outcome) seviyesi**
-- Bir çıktının başka derslerdeki en yakın karşılığı nedir?
-- En benzeşen çıktı çiftleri hangileri? (mikro düzey tekrar / uyum)
-- Seviye eşikleri (Çok yüksek / Yüksek / Orta / Düşük) veriye göre otomatik çıkar.
-
-Not: Eşikler **quantile (yüzdelik)** tabanlıdır; yani “0.75 yüksek mi?” sorusuna,
-verinin dağılımına göre cevap verir.
-        """
-    )
-
-
 # -----------------------------
 # MAIN
 # -----------------------------
@@ -862,7 +838,6 @@ def main():
                 "Çıktı Benzerliği",
                 "Çıktı Eşleşmeleri",
                 "Eşik Analizi",
-                "Hakkında",
             ],
         )
         st.markdown("---")
@@ -883,8 +858,6 @@ def main():
         page_outcome_matches(df_emb, X_norm)
     elif page == "Eşik Analizi":
         page_thresholds(top_pairs, df_emb, X_norm)
-    else:
-        page_about()
 
 
 if __name__ == "__main__":
