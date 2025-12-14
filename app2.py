@@ -244,34 +244,83 @@ def build_outcome_pair_rows(df_emb: pd.DataFrame, idx_a: np.ndarray, idx_b: np.n
     return out
 
 
-def top_outcome_pairs(df_emb: pd.DataFrame, S: np.ndarray, thresholds: dict, top_n: int = 50, cross_book: bool = True, mode: str = "most"):
+def top_outcome_pairs(df_emb: pd.DataFrame, S: np.ndarray, thresholds: dict, top_n: int = 50, cross_book: bool = True, mode: str = "most", level_filter: list = None):
     """
     mode: "most" or "least"
+    level_filter: list of levels to include e.g. ["Çok yüksek", "Orta"]. If None/empty, include all.
     """
     n = S.shape[0]
     tri = np.triu_indices(n, k=1)
     vals = S[tri].astype(np.float32, copy=False)
+    ia, ib = tri
 
     if cross_book:
         book_ids = df_emb["book_id"].to_numpy()
-        mask = book_ids[tri[0]] != book_ids[tri[1]]
+        mask = book_ids[ia] != book_ids[ib]
         vals = vals[mask]
-        ia = tri[0][mask]
-        ib = tri[1][mask]
+        ia = ia[mask]
+        ib = ib[mask]
         th = thresholds["cross"]
     else:
-        ia = tri[0]
-        ib = tri[1]
         th = thresholds["all"]
 
-    top_n = int(min(top_n, vals.size))
-    if top_n <= 0:
+    # Filter by level if requested
+    if level_filter:
+        # Build a mask for the requested levels
+        # Levels: Çok yüksek (>=q90), Yüksek (>=q75, <q90), Orta (>=q50, <q75), Düşük (>=q25, <q50), Çok düşük (<q25)
+        level_mask = np.zeros_like(vals, dtype=bool)
+        
+        # Helper to add to mask
+        def add_range(low, high):
+            # high is exclusive, low is inclusive inside logic, but for float comparisons we must be careful.
+            # strict logic:
+            # Cy: >= q90
+            # Y:  >= q75 & < q90
+            # O:  >= q50 & < q75
+            # D:  >= q25 & < q50
+            # Cd: < q25
+            
+            # Note: For the highest bin, we just need >= (handled usually)
+            pass
+
+        any_filter = False
+        if "Çok yüksek" in level_filter:
+            level_mask |= (vals >= th["q90"])
+            any_filter = True
+        
+        if "Yüksek" in level_filter:
+            # strict less than q90 to avoid duplicates if specific ranges matter, though overlapping boundaries usually go to higher
+            level_mask |= (vals >= th["q75"]) & (vals < th["q90"])
+            any_filter = True
+            
+        if "Orta" in level_filter:
+            level_mask |= (vals >= th["q50"]) & (vals < th["q75"])
+            any_filter = True
+            
+        if "Düşük" in level_filter:
+            level_mask |= (vals >= th["q25"]) & (vals < th["q50"])
+            any_filter = True
+            
+        if "Çok düşük" in level_filter:
+            level_mask |= (vals < th["q25"])
+            any_filter = True
+            
+        if any_filter:
+            vals = vals[level_mask]
+            ia = ia[level_mask]
+            ib = ib[level_mask]
+
+    if vals.size == 0:
         return pd.DataFrame(), th
 
+    top_n = int(min(top_n, vals.size))
+    
     if mode == "least":
+        # partition smallest
         sel = np.argpartition(vals, top_n - 1)[:top_n]
         sel = sel[np.argsort(vals[sel])]  # ascending
     else:
+        # partition largest
         sel = np.argpartition(-vals, top_n - 1)[:top_n]
         sel = sel[np.argsort(-vals[sel])]  # descending
 
@@ -623,14 +672,13 @@ def page_outcome_matches(df_emb: pd.DataFrame, X_norm: np.ndarray):
             df_emb, S, ths,
             top_n=int(top_n),
             cross_book=bool(cross_book),
-            mode=("least" if mode == "En az benzer" else "most")
+            mode=("least" if mode == "En az benzer" else "most"),
+            level_filter=level_pick
         )
 
         if pair_df.empty:
             st.info("Gösterilecek eşleşme bulunamadı.")
         else:
-            if level_pick:
-                pair_df = pair_df[pair_df["level"].isin(level_pick)]
             st.dataframe(pair_df, use_container_width=True)
 
             xbytes = to_excel_bytes({"outcome_pairs": pair_df})
@@ -751,9 +799,14 @@ def page_thresholds(top_pairs: pd.DataFrame, df_emb: pd.DataFrame, X_norm: np.nd
 
         st.markdown("### 🔍 Seviye bazında örnek çıktı çiftleri")
         level_choice = st.selectbox("Seviye seç:", LEVELS, key="out_level_choice")
-        pair_df, _ = top_outcome_pairs(df_emb, S, ths, top_n=200, cross_book=cross_only, mode="most")
-        pair_df = pair_df[pair_df["level"] == level_choice]
-        st.dataframe(pair_df.head(50), use_container_width=True)
+        pair_df, _ = top_outcome_pairs(
+            df_emb, S, ths, 
+            top_n=50, 
+            cross_book=cross_only, 
+            mode="most", 
+            level_filter=[level_choice]
+        )
+        st.dataframe(pair_df, use_container_width=True)
 
 
 def page_about():
